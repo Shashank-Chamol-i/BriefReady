@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Quick Project Details — BriefReady</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --surface: #1e293b;
+            --surface-2: #273549;
+            --border: #334155;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --amber-bg: rgba(245, 158, 11, 0.18);
+            --amber-border: #f59e0b;
+            --amber-text: #fcd34d;
+            --green-bg: rgba(16, 185, 129, 0.18);
+            --green-border: #10b981;
+            --green-text: #6ee7b7;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            padding: 24px 16px;
+            display: flex;
+            justify-content: center;
+        }
+        .container { width: 100%; max-width: 640px; }
+
+        .header-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 16px;
+        }
+        .badge {
+            display: inline-block;
+            background: rgba(59, 130, 246, 0.2);
+            color: #93c5fd;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 999px;
+            margin-bottom: 8px;
+        }
+        h1 { font-size: 20px; margin-bottom: 6px; }
+        .sub { font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+        .quote-box {
+            margin-top: 12px;
+            background: var(--bg);
+            border-left: 3px solid var(--primary);
+            padding: 10px 12px;
+            border-radius: 6px;
+            font-size: 13px;
+            color: #cbd5e1;
+            white-space: pre-wrap;
+        }
+
+        .q-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 18px;
+            margin-bottom: 14px;
+        }
+        .q-meta { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 6px; }
+        .q-title { font-size: 15px; font-weight: 600; line-height: 1.45; margin-bottom: 10px; }
+
+        .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+        .chip {
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            color: #e2e8f0;
+            padding: 5px 11px;
+            border-radius: 999px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+        .chip:hover { border-color: var(--primary); background: rgba(59, 130, 246, 0.2); }
+
+        input[type="text"] {
+            width: 100%;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 10px 12px;
+            border-radius: 8px;
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+        input[type="text"]:focus { outline: none; border-color: var(--primary); }
+        input[type="text"]:disabled { opacity: 0.45; }
+
+        .advice-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 12px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--bg);
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .advice-toggle.active {
+            background: var(--amber-bg);
+            border-color: var(--amber-border);
+            color: var(--amber-text);
+        }
+
+        .submit-btn {
+            width: 100%;
+            background: var(--primary);
+            border: none;
+            color: #fff;
+            font-size: 15px;
+            font-weight: 700;
+            padding: 13px;
+            border-radius: 10px;
+            cursor: pointer;
+            margin-top: 6px;
+        }
+        .submit-btn:hover { background: var(--primary-hover); }
+
+        .success-banner {
+            display: none;
+            background: var(--green-bg);
+            border: 1px solid var(--green-border);
+            color: var(--green-text);
+            padding: 18px;
+            border-radius: 12px;
+            text-align: center;
+            line-height: 1.6;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header-card">
+        <span class="badge">BriefReady Quick-Fill</span>
+        <h1>Quick Project Details</h1>
+        <p class="sub">Answer whatever you already know—nothing is strictly required. If you aren't sure about something yet, just tap <strong>"Not sure yet — need your advice"</strong>.</p>
+        <div id="origQuote" class="quote-box">Loading project details...</div>
+    </div>
+
+    <div id="formContainer"></div>
+
+    <button id="submitBtn" class="submit-btn" style="display:none;" onclick="submitAnswers()">Send Answers to Builder →</button>
+
+    <div id="successBanner" class="success-banner">
+        <strong>✓ Thank you! Your answers have been sent.</strong><br/>
+        Your project brief has been updated automatically—no need to paste anything back into chat.
+    </div>
+</div>
+
+<script>
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get('token');
+    let sessionData = null;
+    const adviceState = {};
+
+    window.addEventListener('DOMContentLoaded', async () => {
+        if (!token) {
+            document.getElementById('origQuote').textContent = 'Missing session token in link.';
+            return;
+        }
+        try {
+            const res = await fetch('/api/v1/reply/' + encodeURIComponent(token));
+            if (!res.ok) throw new Error('Link expired or invalid.');
+            sessionData = await res.json();
+            renderForm();
+        } catch (err) {
+            document.getElementById('origQuote').textContent = err.message;
+        }
+    });
+
+    function escapeHtml(str) {
+        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function renderForm() {
+        document.getElementById('origQuote').textContent = `Your request: "${sessionData.originalRequest}"`;
+        const container = document.getElementById('formContainer');
+        let html = '';
+
+        sessionData.questions.forEach((q, idx) => {
+            adviceState[q.id] = Boolean(q.needsAdvice);
+            html += `
+          <div class="q-card">
+            <div class="q-meta">Question ${idx + 1} • ${escapeHtml(q.category)}</div>
+            <div class="q-title">${escapeHtml(q.questionText)}</div>
+            ${(q.quickChips && q.quickChips.length) ? `
+              <div class="chips">
+                ${q.quickChips.map(c => `<button type="button" class="chip" onclick="pickChip('${q.id}', '${escapeHtml(c)}')">${escapeHtml(c)}</button>`).join('')}
+              </div>` : ''}
+            <input type="text" id="input-${q.id}" value="${escapeHtml(q.clientAnswer || '')}" placeholder="Type your answer here (optional)..." ${q.needsAdvice ? 'disabled' : ''} />
+            <div>
+              <button type="button" id="advice-${q.id}" class="advice-toggle ${q.needsAdvice ? 'active' : ''}" onclick="toggleAdvice('${q.id}')">
+                💡 Not sure yet — need your advice
+              </button>
+            </div>
+          </div>`;
+        });
+
+        container.innerHTML = html;
+        document.getElementById('submitBtn').style.display = 'block';
+    }
+
+    function pickChip(qId, text) {
+        adviceState[qId] = false;
+        document.getElementById('advice-' + qId).classList.remove('active');
+        const input = document.getElementById('input-' + qId);
+        input.disabled = false;
+        input.value = text;
+    }
+
+    function toggleAdvice(qId) {
+        adviceState[qId] = !adviceState[qId];
+        const btn = document.getElementById('advice-' + qId);
+        const input = document.getElementById('input-' + qId);
+        btn.classList.toggle('active', adviceState[qId]);
+        input.disabled = adviceState[qId];
+        if (adviceState[qId]) input.value = '';
+    }
+
+    async function submitAnswers() {
+        const btn = document.getElementById('submitBtn');
+        btn.disabled = true;
+        btn.textContent = 'Sending...';
+
+        const answers = {};
+        for (const q of sessionData.questions) {
+            answers[q.id] = document.getElementById('input-' + q.id).value.trim();
+        }
+
+        try {
+            const res = await fetch('/api/v1/reply/' + encodeURIComponent(token), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ answers, needsAdvice: adviceState })
+            });
+            if (!res.ok) throw new Error('Failed to submit answers');
+            document.getElementById('formContainer').style.display = 'none';
+            btn.style.display = 'none';
+            document.getElementById('successBanner').style.display = 'block';
+        } catch (err) {
+            alert(err.message);
+            btn.disabled = false;
+            btn.textContent = 'Send Answers to Builder →';
+        }
+    }
+</script>
+</body>
+</html>
